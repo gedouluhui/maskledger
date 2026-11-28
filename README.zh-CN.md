@@ -64,7 +64,7 @@ python scripts/verify_distribution.py --out artifacts/installed-check
 
 CI 先构建 wheel 和 sdist，再安装实际 wheel 及依赖，并使用 `python -I -m unittest discover -s tests -v`、`LEDGER_TEST_INSTALLED=1` 且不设置 `PYTHONPATH` 运行测试。安装产物测试会拒绝从 checkout 的 `src` 导入。分发检查器从 sdist 构建，在全新虚拟环境安装，并在源码树外以隔离导入运行完整测试和 demo；变异检查明确使用临时源码副本，与安装产物检查分开。
 
-自有代码与样本使用 MIT；依赖保持各自许可证。没有捆绑外部数据、模型或私有文件。核心曾经过独立审查及修复复核；0.1.1 增加事务性报告发布与可重建、可在全新环境重跑安装后 CLI 的源码包，这两项新增尚未经新一轮独立复审。尚未进行外部真实用户验证。
+自有代码与样本使用 MIT；依赖保持各自许可证。没有捆绑外部数据、模型或私有文件。核心曾经过独立审查及修复复核；0.1.2 新增的安装包、单次解码与锁恢复改动也已完成独立 scoped re-review。尚未进行外部真实用户验证。
 
 ## 快速开始与支持状态
 
@@ -92,7 +92,7 @@ maskledger compare demo-output/reference.json demo-output/candidate.json --out c
 证据包括手写拓扑用例、对照 pycocotools 的压缩 RLE 检查、真实 CLI 输出与退出码、恶意标签文本、精确大整数 ID 浏览器数据、畸形 JSON、原生光栅限制、旧锁恢复与进程身份、解码次数核验、变异检查，以及干净环境中的安装 wheel 验证。没有转换日志时，差异不会自动被判定为错误标注或转换器缺陷。
 
 ### 支持状态
-版本 0.1.1 支持 Python 3.11+ 和文档中的 COCO polygon/RLE 子集。此版本的报告发布是事务性的，但新的独立复审和真实用户验证仍待完成。维护为尽力而为，不提供 SLA。
+版本 0.1.2 支持 Python 3.11+ 和文档中的 COCO polygon/RLE 子集。安装包、单次解码与可恢复锁改动已完成独立 scoped re-review；外部真实用户验证仍待完成。维护为尽力而为，不提供 SLA。
 
 ### 限制
 不支持直接导入 YOLO/LabelMe、推断匹配、图像内容检查、自动修复、语义真值和模型质量。拓扑采用 8 连通前景和 4 连通背景；工作负载保护不是安全沙箱或硬内存保证。输出锁恢复假设协作写入，不防御恶意文件系统替换。
