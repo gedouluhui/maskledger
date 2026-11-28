@@ -76,6 +76,14 @@ At most 80 instances receive embedded previews, each reduced to a maximum side o
 
 Input annotations are read-only. Output directories must be new. By default source image files are not opened at all. Reports contain category names and mask previews: review them before sharing your own data.
 
+### Output lock ownership and recovery
+
+Publication reserves a sibling `.<output-name>.lock` with `O_EXCL` and records bounded JSON fields: `schema_version`, `pid`, `process_start`, `host`, `created_at`, and a unique `nonce`. The process-start token is `null` only when the platform cannot provide one. Linux identity combines `/proc/<pid>/stat` start ticks with boot identity; Windows queries process creation time through Win32 with limited rights. No dependency is added for identity checks.
+
+A same-host lock is reclaimed only when the owner is verifiably absent, or PID reuse is proven by a different available process-start token. A live PID with unavailable identity, another host, malformed/partial metadata, permission ambiguity, and I/O uncertainty all fail closed and preserve the lock. Age alone never proves abandonment. Before removing a verified stale path, MaskLedger atomically moves it aside and verifies that the moved inode is the one inspected; an unexpected replacement is preserved. This protects cooperating writers, not hostile filesystem replacement, forced unlinking, or power loss. Confirm that no transaction owns a destination before manually removing a lock.
+
+Loading validates every segmentation, including unmatched annotations, without allocating its boolean mask. The audit decodes only masks it compares or previews, one at a time; it does not retain all decoded arrays. Schema-1 reports, pixel/topology semantics, and resource budgets are unchanged.
+
 ## Python API
 
 ```python
@@ -97,14 +105,19 @@ report = audit_coco("before.json", "after.json")
 ## Development and verification
 
 ```sh
-python -m pip install . build
-# Run from the repository root; src can also be added to PYTHONPATH while editing.
-python -m unittest discover -s tests -v
-python scripts/test_mutants.py
-python -m build
+python -m pip install build==1.2.2.post1 setuptools==77.0.3 wheel==0.45.1
+# Source tests are useful while editing; explicitly opt out of installed-artifact checks.
+PYTHONPATH=src python -m unittest discover -s tests -v
+# Mutation checks deliberately modify temporary source copies, never the installed wheel.
+python scripts/test_mutants.py --source
+python scripts/check_docs.py
+python -m build --no-isolation
+python scripts/verify_distribution.py --out artifacts/installed-check
 ```
 
-Tests include hand-authored topology cases, compressed RLE checks against pycocotools, real CLI output/exit codes, malicious label text, exact large-ID browser data, malformed JSON and native raster-expansion limits. Tests establish these contracts, not universal correctness or dataset accuracy. Core code received an independent review and a scoped verification of the resulting fixes. Version 0.1.1 makes report publication transactional (staged output committed only after both JSON and HTML succeed) and ships a source archive that rebuilds its wheel and re-runs the installed CLI in a fresh environment; a fresh independent review of these additions is outstanding. Real-world user validation remains open.
+CI uses the pinned build tools above, builds the wheel and sdist before installation, installs the actual wheel with its dependencies, and runs `python -I -m unittest discover -s tests -v` with `LEDGER_TEST_INSTALLED=1` and no `PYTHONPATH`. The installed-artifact test fails if `maskledger.__file__` resolves under the checkout's `src`. CLI subprocess tests also use isolated imports in this mode. The distribution checker builds from the sdist, installs into a fresh virtual environment, and runs the full suite and demo outside the source tree. Its source-mutation phase is explicitly separate.
+
+Tests include hand-authored topology cases, compressed RLE checks against pycocotools, real CLI output/exit codes, malicious label text, exact large-ID browser data, malformed JSON and native raster-expansion limits, stale-lock ownership/recovery, Linux/Windows process identity, and one-decode-per-audited-annotation accounting. Tests establish these contracts, not universal correctness or dataset accuracy. Core code received an independent review and a scoped verification of the resulting fixes. Version 0.1.1 makes report publication transactional (staged output committed only after both JSON and HTML succeed) and ships a source archive that rebuilds its wheel and re-runs the installed CLI in a fresh environment; the installed-wheel CI, stale-lock recovery, and single-decode changes also await a fresh independent review. Real-world user validation remains open.
 
 Please report a minimal synthetic before/after pair, command, Python/dependency versions and expected result. Do not post confidential annotations. Small adapters and independent regression cases are welcome; avoid broad new format support without a stated pixel/identity contract.
 
@@ -135,10 +148,10 @@ maskledger compare demo-output/reference.json demo-output/candidate.json --out c
 Expected: The changed synthetic annotations produce a changed report and exit 1.
 
 ### Evidence and coverage boundaries
-Evidence includes hand-authored topology cases, compressed RLE checks against pycocotools, real CLI output and exit codes, malicious label text, exact large-ID browser data, malformed JSON, native raster limits, and mutation checks. A difference is not automatically a bad label or converter bug without conversion logs.
+Evidence includes hand-authored topology cases, compressed RLE checks against pycocotools, real CLI output and exit codes, malicious label text, exact large-ID browser data, malformed JSON, native raster limits, stale-lock recovery and process identity, decoder-count accounting, mutation checks, and clean installed-wheel execution. A difference is not automatically a bad label or converter bug without conversion logs.
 
 ### Support status
 Version 0.1.1 supports Python 3.11+ and the documented COCO polygon/RLE subset. Report publication is transactional in this version, but a fresh independent re-review and real-world user validation remain outstanding. Maintenance is best-effort with no SLA.
 
 ### Limitations
-Direct YOLO/LabelMe import, inferred matching, image-content checks, automatic repair, semantic truth, and model quality are outside scope. Topology is 8-connected foreground with 4-connected background; workload guards are not a security sandbox or hard memory guarantee.
+Direct YOLO/LabelMe import, inferred matching, image-content checks, automatic repair, semantic truth, and model quality are outside scope. Topology is 8-connected foreground with 4-connected background; workload guards are not a security sandbox or hard memory guarantee. Output-lock recovery assumes cooperating writers and is not a defense against hostile filesystem replacement.

@@ -13,3 +13,5 @@ Do not include credentials, private data, proprietary inputs, personal paths, or
 The auditor reads local COCO JSON and does not open source images by default. Reports contain category names and mask previews; resource limits are workload guards, not a hostile-input sandbox.
 
 Hashes and fingerprints identify bytes or normalized inputs; they are not signatures or proof of trust. Review generated reports before sharing because metadata, names, prompts, queries, or previews may still be sensitive.
+
+Output locks are untrusted local files. MaskLedger reads bounded metadata and fails closed on malformed records, host mismatch, permission ambiguity, or unavailable live-owner identity. Recovery requires verified process absence or a process-start mismatch proving PID reuse; lock age is not evidence. The protocol assumes cooperating writers and does not protect against hostile filesystem replacement, forced unlinking, or power loss. Do not manually remove a lock until no transaction owns its destination.

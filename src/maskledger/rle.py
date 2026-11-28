@@ -44,7 +44,8 @@ def _compressed(text):
     return runs
 
 
-def decode_rle(segmentation, height, width, *, max_pixels=16_777_216):
+def prepare_rle(segmentation, height, width, *, max_pixels=16_777_216):
+    """Validate bounded COCO RLE and return its expanded run counts, without allocating a mask."""
     size = dimensions(height, width, max_pixels)
     if not isinstance(segmentation, dict) or set(segmentation) != {'size', 'counts'}:
         raise InputError('RLE must contain exactly size and counts')
@@ -59,6 +60,12 @@ def decode_rle(segmentation, height, width, *, max_pixels=16_777_216):
         raise InputError('RLE counts must be a nonempty bounded list or compressed string')
     if any(type(n) is not int or n < 0 or n > size for n in counts) or sum(counts) != size:
         raise InputError('RLE counts must be nonnegative integers summing exactly to image area')
+    return counts
+
+
+def decode_rle(segmentation, height, width, *, max_pixels=16_777_216):
+    size = dimensions(height, width, max_pixels)
+    counts = prepare_rle(segmentation, height, width, max_pixels=max_pixels)
     flat = np.zeros(size, dtype=bool)
     pos = 0
     for index, run in enumerate(counts):

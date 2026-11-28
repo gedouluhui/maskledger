@@ -1,4 +1,9 @@
-"""Known-bad implementations must fail named behavioral tests; originals stay untouched."""
+"""Known-bad source implementations must fail named behavioral tests.
+
+Pass --source to explicitly acknowledge that these checks mutate temporary
+source copies; they are not checks of the installed wheel. Originals stay untouched.
+"""
+import argparse
 from pathlib import Path
 import os
 import shutil
@@ -13,16 +18,27 @@ MUTANTS=[
  ('wrong_rle_order','rle.py',[("order='F'","order='C'")],'test_core.py'),
  ('drop_missing','audit.py',[("pairs += [(x, None) for x in sorted(aa.keys() - used_a)]","pairs += []")],'test_audit.py'),
  ('allow_infinite_json','coco.py',[("parse_float=_finite_float","parse_float=float")],'test_review_regressions.py'),
+ ('double_decode','coco.py',[("        # Validate every segmentation, including unmatched instances; retain no decoded buffers.\n        prepare_annotation(ann, image, max_pixels=max_pixels)","        # Validate every segmentation, including unmatched instances; retain no decoded buffers.\n        annotation_mask(ann, image, max_pixels=max_pixels)")],'test_audit.py'),
+ ('ignore_process_start','output.py',[("record['process_start'] is not None and record['process_start'] != current_start","False")],'test_stale_lock.py'),
+ ('reclaim_unknown_live','output.py',[("if live is True and current_start is not None:","if live is True:")],'test_stale_lock.py'),
 ]
 
 
 def run(root,pattern):
- env=dict(os.environ,PYTHONPATH=str(root/'src'))
- return subprocess.run([sys.executable,'-m','unittest','discover','-s','tests','-p',pattern,'-v'],
+  env=dict(os.environ,PYTHONPATH=str(root/'src'))
+  env.pop('LEDGER_TEST_INSTALLED',None)
+  return subprocess.run([sys.executable,'-m','unittest','discover','-s','tests','-p',pattern,'-v'],
                        cwd=root,env=env,capture_output=True,text=True,timeout=60)
 
 
 def main():
+ parser=argparse.ArgumentParser(description=__doc__)
+ parser.add_argument('--source',action='store_true',help='explicitly run mutation checks against temporary source copies')
+ args=parser.parse_args()
+ if not args.source:
+  print('Refusing implicit source mutation checks; pass --source to acknowledge source-copy scope.')
+  return 2
+ print('SOURCE-COPY mutation checks (installed wheel is not mutated)')
  originals={p:p.read_bytes() for p in (ROOT/'src').rglob('*.py')}
  for pattern in sorted({m[3] for m in MUTANTS}):
   p=run(ROOT,pattern)
