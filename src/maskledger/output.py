@@ -7,6 +7,7 @@ protection against hostile filesystem replacement or power loss.
 """
 from contextlib import contextmanager
 import errno
+import hashlib
 import json
 import math
 import os
@@ -22,6 +23,7 @@ from .errors import InputError
 
 _PUBLISH_DELAYS = (0, 0.05, 0.1, 0.2, 0.4, 0.8)
 _LOCK_BYTES = 4096
+_MAX_CREATED_AT = 4_102_444_800
 _LOCK_FIELDS = {'schema_version', 'pid', 'process_start', 'host', 'created_at', 'nonce'}
 _NONCE = re.compile(r'^[0-9a-f]{32}$')
 _START = re.compile(r'^[A-Za-z0-9._:+-]{1,256}$')
@@ -78,9 +80,9 @@ def _validate_record(value):
         raise InputError(_UNVERIFIABLE)
     created = value['created_at']
     if type(created) is int:
-        valid_time = created > 0
+        valid_time = 0 < created <= _MAX_CREATED_AT
     elif type(created) is float:
-        valid_time = math.isfinite(created) and created > 0
+        valid_time = math.isfinite(created) and 0 < created <= _MAX_CREATED_AT
     else:
         valid_time = False
     if not valid_time:
@@ -252,6 +254,66 @@ def _move_stale(path, expected):
     return True
 
 
+@contextmanager
+def _acquisition_guard(lock):
+    """Serialize cooperating lock acquisition; the OS releases the guard on crash."""
+    root = Path(tempfile.gettempdir()) / 'maskledger-lock-guards'
+    try:
+        root.mkdir(mode=0o700, parents=True, exist_ok=True)
+        info = root.lstat()
+        if not stat.S_ISDIR(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
+            raise InputError(_UNVERIFIABLE)
+        name = hashlib.sha256(os.fsencode(str(lock.absolute()))).hexdigest() + '.guard'
+        path = root / name
+        try:
+            before = path.lstat()
+        except FileNotFoundError:
+            before = None
+        if before is not None and (not stat.S_ISREG(before.st_mode) or
+                                   getattr(before, 'st_file_attributes', 0) & 0x400):
+            raise InputError(_UNVERIFIABLE)
+        descriptor = os.open(path, os.O_RDWR | os.O_CREAT | getattr(os, 'O_NOFOLLOW', 0), 0o600)
+    except InputError:
+        raise
+    except OSError:
+        raise InputError(_UNVERIFIABLE) from None
+    try:
+        opened = os.fstat(descriptor)
+        if not stat.S_ISREG(opened.st_mode) or (before is not None and not _same_inode(before, opened)):
+            raise InputError(_UNVERIFIABLE)
+        if sys.platform.startswith('linux') or sys.platform.startswith('darwin') or sys.platform.startswith('freebsd'):
+            import fcntl
+            try:
+                fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise InputError(_BUSY) from None
+            except OSError:
+                raise InputError(_UNVERIFIABLE) from None
+        else:
+            import msvcrt
+            try:
+                if opened.st_size == 0:
+                    os.write(descriptor, b'\0')
+                os.lseek(descriptor, 0, os.SEEK_SET)
+                msvcrt.locking(descriptor, msvcrt.LK_NBLCK, 1)
+            except OSError as exc:
+                if exc.errno in (errno.EACCES, errno.EAGAIN, errno.EDEADLK):
+                    raise InputError(_BUSY) from None
+                raise InputError(_UNVERIFIABLE) from None
+        try:
+            yield
+        finally:
+            if sys.platform == 'win32':
+                import msvcrt
+                os.lseek(descriptor, 0, os.SEEK_SET)
+                msvcrt.locking(descriptor, msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(descriptor, fcntl.LOCK_UN)
+    finally:
+        os.close(descriptor)
+
+
 def _acquire_lock(path):
     payload = json.dumps({
         'schema_version': 1,
@@ -283,7 +345,7 @@ def _acquire_lock(path):
                 handle.write(payload)
                 handle.flush()
                 os.fsync(handle.fileno())
-        except Exception:
+        except BaseException:
             _release_lock(path, owned)
             raise
         return owned
@@ -310,7 +372,8 @@ def output_transaction(destination):
         raise InputError('output already exists; choose a new directory')
     destination.parent.mkdir(parents=True, exist_ok=True)
     lock = destination.with_name('.' + destination.name + '.lock')
-    owned = _acquire_lock(lock)
+    with _acquisition_guard(lock):
+        owned = _acquire_lock(lock)
     try:
         if os.path.lexists(destination): raise InputError('output appeared during reservation')
         with tempfile.TemporaryDirectory(prefix='.' + destination.name + '.stage-', dir=destination.parent) as temporary:

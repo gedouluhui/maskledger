@@ -6,6 +6,7 @@ import re
 import socket
 import sys
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 
@@ -114,7 +115,7 @@ class StaleLockTests(unittest.TestCase):
             ('huge-pid', record(pid=10**400)),
             ('bad-nonce', record(nonce='not-a-nonce')),
             ('bad-time', record(created_at=float('nan'))),
-            ('huge-time', record(pid=os.getpid(), process_start=self.current_start(), created_at=10**400)),
+            ('huge-time', record(created_at=10**400)),
         ]
         for name, raw in cases:
             with self.subTest(name=name):
@@ -187,6 +188,59 @@ class StaleLockTests(unittest.TestCase):
                 self.assertTrue(staging.is_dir())
             self.assertFalse(path.exists())
         self.assertEqual(len(set(nonces)), 2)
+
+    def test_concurrent_reclaim_cannot_displace_a_new_live_owner(self):
+        self.write_lock(record())
+        entered_reclaim = threading.Event()
+        release_reclaim = threading.Event()
+        entered_new_owner = threading.Event()
+        release_new_owner = threading.Event()
+        real_rename = Path.rename
+        first_reclaim = [True]
+        outcomes = {}
+        outcomes_lock = threading.Lock()
+
+        def paused_reclaim(path, target):
+            if path == self.lock and first_reclaim[0]:
+                first_reclaim[0] = False
+                entered_reclaim.set()
+                if not release_reclaim.wait(2.0):
+                    raise RuntimeError('reclaim test was not released')
+            return real_rename(path, target)
+
+        def run_transaction(name, wait_after_acquire=False):
+            try:
+                with output.output_transaction(self.destination) as staging:
+                    if wait_after_acquire:
+                        entered_new_owner.set()
+                        if not release_new_owner.wait(2.0):
+                            raise RuntimeError('new owner test was not released')
+                    (staging / 'result.txt').write_text(name, encoding='utf-8')
+                with outcomes_lock:
+                    outcomes[name] = 'complete'
+            except BaseException as exc:
+                with outcomes_lock:
+                    outcomes[name] = exc
+
+        with patch('maskledger.output._process_identity', return_value=(False, None), create=True), \
+                patch.object(Path, 'rename', paused_reclaim):
+            reclaimer = threading.Thread(target=run_transaction, args=('reclaimer',))
+            reclaimer.start()
+            self.assertTrue(entered_reclaim.wait(1.0))
+            newcomer = threading.Thread(target=run_transaction, args=('newcomer', True))
+            newcomer.start()
+            displaced = entered_new_owner.wait(0.2)
+            release_reclaim.set()
+            reclaimer.join(2.0)
+            if displaced:
+                release_new_owner.set()
+            newcomer.join(2.0)
+        self.assertFalse(reclaimer.is_alive())
+        self.assertFalse(newcomer.is_alive())
+        self.assertFalse(displaced, 'a second writer acquired the destination during stale-lock reclamation')
+        self.assertEqual(outcomes.get('reclaimer'), 'complete')
+        self.assertIsInstance(outcomes.get('newcomer'), InputError)
+        self.assertFalse(list(self.root.glob('.*.stale-*')))
 
     def test_metadata_write_failure_cleans_only_its_own_lock(self):
         with patch('maskledger.output.os.fsync', side_effect=OSError('injected fsync failure')):
