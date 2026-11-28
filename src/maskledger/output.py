@@ -257,13 +257,14 @@ def _move_stale(path, expected):
 @contextmanager
 def _acquisition_guard(lock):
     """Serialize cooperating lock acquisition; the OS releases the guard on crash."""
-    root = Path(tempfile.gettempdir()) / 'maskledger-lock-guards'
+    root = Path.home() / '.cache' / 'maskledger-lock-guards'
     try:
         root.mkdir(mode=0o700, parents=True, exist_ok=True)
         info = root.lstat()
         if not stat.S_ISDIR(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
             raise InputError(_UNVERIFIABLE)
-        name = hashlib.sha256(os.fsencode(str(lock.absolute()))).hexdigest() + '.guard'
+        canonical = os.path.normcase(os.path.realpath(lock.absolute()))
+        name = hashlib.sha256(os.fsencode(canonical)).hexdigest() + '.guard'
         path = root / name
         try:
             before = path.lstat()
@@ -275,7 +276,7 @@ def _acquisition_guard(lock):
         descriptor = os.open(path, os.O_RDWR | os.O_CREAT | getattr(os, 'O_NOFOLLOW', 0), 0o600)
     except InputError:
         raise
-    except OSError:
+    except (OSError, RuntimeError):
         raise InputError(_UNVERIFIABLE) from None
     try:
         opened = os.fstat(descriptor)

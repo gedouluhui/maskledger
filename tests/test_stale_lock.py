@@ -242,6 +242,26 @@ class StaleLockTests(unittest.TestCase):
         self.assertIsInstance(outcomes.get('newcomer'), InputError)
         self.assertFalse(list(self.root.glob('.*.stale-*')))
 
+    def test_guard_namespace_is_independent_of_temp_directory(self):
+        first = self.root / 'first-temp'
+        second = self.root / 'second-temp'
+        first.mkdir()
+        second.mkdir()
+        with patch('maskledger.output.tempfile.gettempdir', return_value=str(first)):
+            with output._acquisition_guard(self.lock):
+                with patch('maskledger.output.tempfile.gettempdir', return_value=str(second)):
+                    with self.assertRaises(InputError):
+                        with output._acquisition_guard(self.lock):
+                            self.fail('different TEMP roots acquired the same destination guard')
+
+    @unittest.skipUnless(sys.platform == 'win32', 'Windows case-alias control')
+    def test_guard_uses_canonical_case_insensitive_destination(self):
+        alternate = self.lock.with_name('.' + self.destination.name.upper() + '.lock')
+        with output._acquisition_guard(self.lock):
+            with self.assertRaises(InputError):
+                with output._acquisition_guard(alternate):
+                    self.fail('case alias acquired a different destination guard')
+
     def test_metadata_write_failure_cleans_only_its_own_lock(self):
         with patch('maskledger.output.os.fsync', side_effect=OSError('injected fsync failure')):
             with self.assertRaises(OSError):
