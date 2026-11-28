@@ -3,9 +3,11 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 from maskledger.coco import load_coco
 from maskledger.audit import audit_coco
 from maskledger.errors import InputError
+from maskledger.rle import decode_rle
 
 
 def dataset():
@@ -109,6 +111,34 @@ class AuditTests(unittest.TestCase):
             with self.subTest(a=a), self.assertRaises(InputError): load_coco(self.a)
         self.a.write_text('{"images":[],"images":[]}', encoding='utf-8')
         with self.assertRaises(InputError): load_coco(self.a)
+
+    def test_audit_decodes_each_annotation_side_once_including_unmatched(self):
+        a = dataset()
+        unmatched_a = copy.deepcopy(a['annotations'][0]); unmatched_a['id'] = 9
+        unmatched_a['segmentation']['counts'] = [0, 15]
+        a['annotations'].append(unmatched_a)
+        b = dataset()
+        unmatched_b = copy.deepcopy(b['annotations'][0]); unmatched_b['id'] = 8
+        unmatched_b['segmentation']['counts'] = [3, 12]
+        b['annotations'].append(unmatched_b)
+        self.write(a, b)
+        with patch('maskledger.coco.decode_rle', side_effect=decode_rle) as decoder:
+            report = audit_coco(self.a, self.b)
+        self.assertEqual(decoder.call_count, 4)
+        self.assertEqual(report['summary'], {'equivalent': 1, 'missing': 1, 'extra': 1})
+        self.assertEqual(report['status'], 'changed')
+        self.assertEqual(len(report['findings']), 3)
+
+    def test_load_validates_unmatched_without_allocating_masks(self):
+        a = dataset()
+        invalid = copy.deepcopy(a['annotations'][0]); invalid['id'] = 8
+        invalid['segmentation']['counts'] = [1]
+        a['annotations'].append(invalid)
+        self.write(a=a)
+        with patch('maskledger.coco.decode_rle', side_effect=decode_rle) as decoder:
+            with self.assertRaises(InputError):
+                load_coco(self.a)
+        decoder.assert_not_called()
 
     def test_incompatible_dimensions(self):
         a = dataset(); b = dataset()

@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 from pycocotools import mask as coco_mask
 from .errors import InputError
-from .rle import decode_rle, dimensions
+from .rle import decode_rle, dimensions, prepare_rle
 
 MAX_JSON_BYTES = 32 * 1024 * 1024
 MAX_INSTANCES = 10_000
@@ -66,12 +66,14 @@ def _index(rows, label, limit=MAX_INSTANCES):
     return result
 
 
-def annotation_mask(ann, image, *, max_pixels=16_777_216):
+def prepare_annotation(ann, image, *, max_pixels=16_777_216):
+    """Validate/rasterize one segmentation to bounded RLE without allocating its boolean mask."""
     h, w = image['height'], image['width']
     dimensions(h, w, max_pixels)
     seg = ann.get('segmentation')
     if isinstance(seg, dict):
-        return decode_rle(seg, h, w, max_pixels=max_pixels)
+        prepare_rle(seg, h, w, max_pixels=max_pixels)
+        return seg
     if not isinstance(seg, list) or not seg:
         raise InputError(f'annotation {ann["id"]}: missing/unsupported segmentation')
     count = 0
@@ -100,7 +102,13 @@ def annotation_mask(ann, image, *, max_pixels=16_777_216):
                 raise InputError('polygon exceeds 500000 estimated raster-edge steps')
     encoded = coco_mask.merge(coco_mask.frPyObjects(seg, h, w))
     safe = {'size': encoded['size'], 'counts': encoded['counts'].decode('ascii')}
-    return decode_rle(safe, h, w, max_pixels=max_pixels)
+    prepare_rle(safe, h, w, max_pixels=max_pixels)
+    return safe
+
+
+def annotation_mask(ann, image, *, max_pixels=16_777_216):
+    prepared = prepare_annotation(ann, image, max_pixels=max_pixels)
+    return decode_rle(prepared, image['height'], image['width'], max_pixels=max_pixels)
 
 
 def load_coco(path, *, max_pixels=16_777_216):
@@ -127,7 +135,7 @@ def load_coco(path, *, max_pixels=16_777_216):
         total += image['height'] * image['width']
         if total > MAX_TOTAL_PIXELS:
             raise InputError('cumulative mask pixel budget exceeded')
-        # Validate every segmentation, including unmatched instances; discard buffer.
-        annotation_mask(ann, image, max_pixels=max_pixels)
+        # Validate every segmentation, including unmatched instances; retain no decoded buffers.
+        prepare_annotation(ann, image, max_pixels=max_pixels)
     return dict(images=images, categories=categories, annotations=annotations,
                 input=dict(name=Path(path).name, sha256=digest), pixels=total)

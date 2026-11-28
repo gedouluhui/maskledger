@@ -65,7 +65,7 @@ def main():
         archives=list(sources.glob('*.tar.gz'))
         if len(archives)!=1:raise ValueError('expected exactly one sdist')
         archive=archives[0];prefix=package+'-'+version
-        required={'scripts/test_mutants.py','scripts/verify_distribution.py','tests/test_cli.py','docs/index.html'}
+        required={'scripts/test_mutants.py','scripts/verify_distribution.py','tests/test_cli.py','tests/test_installed.py','docs/index.html'}
         if package=='frameledger':required.update({'tests/fixtures.py','docs/tampered.html'})
         members=validate_sdist(archive,prefix,required)
         extracted=output/'extracted';extracted.mkdir()
@@ -86,7 +86,7 @@ def main():
         if not Path(imported).is_relative_to(venv):raise RuntimeError('import escaped fresh installed environment')
         run('installed-tests',[python,'-I','-m','unittest','discover','-s','tests','-v'],source,
             extra_env={'LEDGER_TEST_INSTALLED':'1'})
-        run('source-mutants',[python,source/'scripts'/'test_mutants.py'],source)
+        run('source-mutants',[python,source/'scripts'/'test_mutants.py','--source'],source)
         demo=cwd/'demo'
         run('installed-demo',[python,'-I','-m',package,'demo','--out',demo],cwd)
         if package=='maskledger':

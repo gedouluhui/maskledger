@@ -43,4 +43,56 @@ IoU、面积、像素增减之外，报告还比较连通分量和孔洞。前�
 
 完整预算、Python API、测试入口和已有替代工具见英文说明。资源限制是工作量约束，不是恶意媒体沙箱或进程内存上限保证。报告中含类别名和掩膜预览，分享真实数据前请自行检查。
 
-自有代码与样本使用 MIT；依赖保持各自许可证。没有捆绑外部数据、模型或私有文件。核心曾经过独立审查及修复复核；0.1.1 增加事务性报告发布与可重建、可在全新环境重跑安装后 CLI 的源码包，这两项新增尚未经新一轮独立复审。尚未进行外部真实用户验证。
+### 输出锁归属与恢复
+
+发布输出时会在同级创建 `.<输出目录名>.lock`，使用 `O_EXCL` 保留目录，并以有界 JSON 记录 `schema_version`、`pid`、`process_start`、`host`、`created_at` 和唯一 `nonce`。平台无法提供进程启动标识时，`process_start` 才为 `null`。Linux 使用 `/proc/<pid>/stat` 的启动 ticks 加 boot identity；Windows 通过有限权限的 Win32 API 查询进程创建时间，不为此新增依赖。
+
+只有同一主机上可确认所有者已消失，或 PID 已复用且可用的进程启动标识不同，才会恢复锁。PID 仍存在但身份不可用、主机不符、元数据畸形／不完整、权限不明或 I/O 不确定时，均拒绝继续并保留锁；仅凭锁存在时间绝不会判定为已废弃。同一用户账户下的协作写入者会先持有按目标区分的操作系统获取 guard（POSIX `flock` 或 Windows 字节区间锁）。guard 位于固定的用户级缓存中，以规范化真实路径和平台大小写策略为键，不依赖 `TEMP`/`TMPDIR`，因此路径别名不会让旧锁检查、移动与新锁创建交错；进程退出或崩溃时 guard 自动释放。恢复前先把已验证的旧路径移走，再核对移动后的 inode；若发现意外替换则保留该文件。该机制只面向协作写入者，不声称抵抗恶意文件系统替换、强制删除或断电。手动删锁前请确认没有事务持有目标目录。
+
+加载阶段仍验证全部分割（包括未匹配标注），但不分配布尔掩膜；审计只逐次解码实际比较或生成预览所需的掩膜，不在内存中缓存全部掩膜。Schema-1 报告、像素／拓扑语义及资源预算保持不变。
+
+### 开发与验证
+
+```sh
+python -m pip install build==1.2.2.post1 setuptools==77.0.3 wheel==0.45.1
+PYTHONPATH=src python -m unittest discover -s tests -v
+python scripts/test_mutants.py --source
+python scripts/check_docs.py
+python -m build --no-isolation
+python scripts/verify_distribution.py --out artifacts/installed-check
+```
+
+CI 先构建 wheel 和 sdist，再安装实际 wheel 及依赖，并使用 `python -I -m unittest discover -s tests -v`、`LEDGER_TEST_INSTALLED=1` 且不设置 `PYTHONPATH` 运行测试。安装产物测试会拒绝从 checkout 的 `src` 导入。分发检查器从 sdist 构建，在全新虚拟环境安装，并在源码树外以隔离导入运行完整测试和 demo；变异检查明确使用临时源码副本，与安装产物检查分开。
+
+自有代码与样本使用 MIT；依赖保持各自许可证。没有捆绑外部数据、模型或私有文件。核心曾经过独立审查及修复复核；0.1.2 新增的安装包、单次解码与锁恢复改动也已完成独立 scoped re-review。尚未进行外部真实用户验证。
+
+## 快速开始与支持状态
+
+### 问题
+发现两个 COCO 实例分割标注文件之间转换时丢失的像素与拓扑结构。
+
+### 安装
+```sh
+python -m pip install .
+```
+
+### 成功命令
+```sh
+maskledger demo --out demo-output
+```
+预期：真实审计器复现已知的变更和未变更对照；退出码 0。
+
+### 故意失败命令
+```sh
+maskledger compare demo-output/reference.json demo-output/candidate.json --out conversion-report
+```
+预期：合成变更标注产生 changed 报告；退出码 1。
+
+### 证据与覆盖边界
+证据包括手写拓扑用例、对照 pycocotools 的压缩 RLE 检查、真实 CLI 输出与退出码、恶意标签文本、精确大整数 ID 浏览器数据、畸形 JSON、原生光栅限制、旧锁恢复与进程身份、解码次数核验、变异检查，以及干净环境中的安装 wheel 验证。没有转换日志时，差异不会自动被判定为错误标注或转换器缺陷。
+
+### 支持状态
+版本 0.1.2 支持 Python 3.11+ 和文档中的 COCO polygon/RLE 子集。安装包、单次解码与可恢复锁改动已完成独立 scoped re-review；外部真实用户验证仍待完成。维护为尽力而为，不提供 SLA。
+
+### 限制
+不支持直接导入 YOLO/LabelMe、推断匹配、图像内容检查、自动修复、语义真值和模型质量。拓扑采用 8 连通前景和 4 连通背景；工作负载保护不是安全沙箱或硬内存保证。输出锁恢复假设协作写入，不防御恶意文件系统替换。
