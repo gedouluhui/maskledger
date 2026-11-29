@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Downsample masks before RGB preview colorization to avoid full-resolution preview buffers, while retaining full-resolution numerical metrics and schema-1 output compatibility.
+
 ## 0.1.2 — 2026-11-28
 
 - Complete independent scoped re-review of the installed-wheel, lock-recovery and single-decode changes.
