@@ -74,7 +74,7 @@ Topology uses **8-connected foreground and 4-connected background**. Empty union
 
 Default resource limits: 32 MiB JSON; 10,000 entries per collection; 16,777,216 pixels per mask; 268,435,456 cumulative mask pixels per input; 100,000 polygon vertices and 500,000 estimated 5× raster-edge steps per annotation. The edge budget bounds an expansion that a vertex count alone does not control. RLE has bounded runs and integer expansion. These are workload guards, **not a security sandbox or a hard process-memory guarantee**.
 
-At most 80 instances receive embedded previews, each reduced to a maximum side of 384 pixels. All numerical findings remain present. Numerical measurements always use full-resolution masks. HTML converts large integer IDs to decimal strings to avoid JavaScript precision loss; archived JSON retains integer IDs.
+At most 80 instances receive embedded previews, each reduced to a maximum side of 384 pixels. Masks are downsampled before RGB colorization, so preview generation never creates a full-resolution RGB buffer. All numerical findings remain present. Numerical measurements always use full-resolution masks. HTML converts large integer IDs to decimal strings to avoid JavaScript precision loss; archived JSON retains integer IDs.
 
 Input annotations are read-only. Output directories must be new. By default source image files are not opened at all. Reports contain category names and mask previews: review them before sharing your own data.
 
@@ -153,7 +153,7 @@ Expected: The changed synthetic annotations produce a changed report and exit 1.
 Evidence includes hand-authored topology cases, compressed RLE checks against pycocotools, real CLI output and exit codes, malicious label text, exact large-ID browser data, malformed JSON, native raster limits, stale-lock recovery and process identity, decoder-count accounting, mutation checks, and clean installed-wheel execution. A difference is not automatically a bad label or converter bug without conversion logs.
 
 ### Support status
-Version 0.1.2 supports Python 3.11+ and the documented COCO polygon/RLE subset. The installed-wheel, single-decode and crash-recoverable lock changes have completed independent scoped re-review; real-world user validation remains outstanding. Maintenance is best-effort with no SLA.
+Version 0.1.3 supports Python 3.11+ and the documented COCO polygon/RLE subset. The installed-wheel, single-decode and crash-recoverable lock changes have completed independent scoped re-review; real-world user validation remains outstanding. Maintenance is best-effort with no SLA.
 
 ### Limitations
 Direct YOLO/LabelMe import, inferred matching, image-content checks, automatic repair, semantic truth, and model quality are outside scope. Topology is 8-connected foreground with 4-connected background; workload guards are not a security sandbox or hard memory guarantee. Output-lock recovery assumes cooperating writers and is not a defense against hostile filesystem replacement.

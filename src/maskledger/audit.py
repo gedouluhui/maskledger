@@ -11,29 +11,41 @@ from .errors import InputError
 from .metrics import compare_masks
 
 MAX_PREVIEWS = 80
+PREVIEW_MAX_SIDE = 384
 
 
 def _png(rgb):
     image = Image.fromarray(rgb)
-    image.thumbnail((384, 384), Image.Resampling.NEAREST)
+    image.thumbnail((PREVIEW_MAX_SIDE, PREVIEW_MAX_SIDE), Image.Resampling.NEAREST)
     buffer = io.BytesIO()
     image.save(buffer, format='PNG')
     return base64.b64encode(buffer.getvalue()).decode('ascii')
 
 
+def _thumbnail_mask(mask):
+    """Sample with Pillow's report resizing semantics without creating full RGB."""
+    image = Image.fromarray(mask)
+    image.thumbnail((PREVIEW_MAX_SIDE, PREVIEW_MAX_SIDE), Image.Resampling.NEAREST)
+    return np.asarray(image, dtype=bool)
+
+
 def _previews(a, b):
-    shape = a.shape if a is not None else b.shape
-    if a is None: a = np.zeros(shape, bool)
-    if b is None: b = np.zeros(shape, bool)
+    sampled_a = _thumbnail_mask(a) if a is not None else None
+    sampled_b = _thumbnail_mask(b) if b is not None else None
+    if sampled_a is None:
+        sampled_a = np.zeros_like(sampled_b)
+    if sampled_b is None:
+        sampled_b = np.zeros_like(sampled_a)
     results = {}
-    for label, mask, color in [('reference', a, (40,97,205)), ('candidate', b, (22,135,124))]:
-        rgb = np.full((*shape, 3), 242, np.uint8)
+    for label, mask, color in [('reference', sampled_a, (40,97,205)),
+                               ('candidate', sampled_b, (22,135,124))]:
+        rgb = np.full((*mask.shape, 3), 242, np.uint8)
         rgb[mask] = color
         results[label] = _png(rgb)
-    diff = np.full((*shape, 3), 242, np.uint8)
-    diff[a & b] = (140,155,177)
-    diff[a & ~b] = (40,97,205)
-    diff[b & ~a] = (194,95,35)
+    diff = np.full((*sampled_a.shape, 3), 242, np.uint8)
+    diff[sampled_a & sampled_b] = (140,155,177)
+    diff[sampled_a & ~sampled_b] = (40,97,205)
+    diff[sampled_b & ~sampled_a] = (194,95,35)
     results['difference'] = _png(diff)
     return results
 
@@ -107,6 +119,6 @@ def audit_coco(reference_path, candidate_path, *, id_map=None, max_pixels=16_777
                 policy=dict(foreground_connectivity=8, background_connectivity=4,
                             rasterizer=f'pycocotools {version("pycocotools")}',
                             max_pixels=max_pixels, max_previews=MAX_PREVIEWS,
-                            preview_max_side=384, instance_matching='explicit-map' if id_map is not None else 'annotation-id',
+                            preview_max_side=PREVIEW_MAX_SIDE, instance_matching='explicit-map' if id_map is not None else 'annotation-id',
                             scope='Instance pixels, category ID/name, crowd and declared identity. Not image content, bbox, keypoints, source truth or conversion cause.'),
                 summary=summary, findings=findings)
