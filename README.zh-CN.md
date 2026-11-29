@@ -92,7 +92,7 @@ maskledger compare demo-output/reference.json demo-output/candidate.json --out c
 证据包括手写拓扑用例、对照 pycocotools 的压缩 RLE 检查、真实 CLI 输出与退出码、恶意标签文本、精确大整数 ID 浏览器数据、畸形 JSON、原生光栅限制、旧锁恢复与进程身份、解码次数核验、变异检查，以及干净环境中的安装 wheel 验证。没有转换日志时，差异不会自动被判定为错误标注或转换器缺陷。
 
 ### 支持状态
-版本 0.1.2 支持 Python 3.11+ 和文档中的 COCO polygon/RLE 子集。安装包、单次解码与可恢复锁改动已完成独立 scoped re-review；外部真实用户验证仍待完成。维护为尽力而为，不提供 SLA。
+版本 0.1.3 支持 Python 3.11+ 和文档中的 COCO polygon/RLE 子集。安装包、单次解码与可恢复锁改动已完成独立 scoped re-review；外部真实用户验证仍待完成。维护为尽力而为，不提供 SLA。
 
 ### 限制
 不支持直接导入 YOLO/LabelMe、推断匹配、图像内容检查、自动修复、语义真值和模型质量。拓扑采用 8 连通前景和 4 连通背景；工作负载保护不是安全沙箱或硬内存保证。输出锁恢复假设协作写入，不防御恶意文件系统替换。

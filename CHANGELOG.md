@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.1.3 — 2026-11-30
 
 - Downsample masks before RGB preview colorization to avoid full-resolution preview buffers, while retaining full-resolution numerical metrics and schema-1 output compatibility.
+
+## Unreleased
 
 ## 0.1.2 — 2026-11-28
 

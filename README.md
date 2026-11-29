@@ -153,7 +153,7 @@ Expected: The changed synthetic annotations produce a changed report and exit 1.
 Evidence includes hand-authored topology cases, compressed RLE checks against pycocotools, real CLI output and exit codes, malicious label text, exact large-ID browser data, malformed JSON, native raster limits, stale-lock recovery and process identity, decoder-count accounting, mutation checks, and clean installed-wheel execution. A difference is not automatically a bad label or converter bug without conversion logs.
 
 ### Support status
-Version 0.1.2 supports Python 3.11+ and the documented COCO polygon/RLE subset. The installed-wheel, single-decode and crash-recoverable lock changes have completed independent scoped re-review; real-world user validation remains outstanding. Maintenance is best-effort with no SLA.
+Version 0.1.3 supports Python 3.11+ and the documented COCO polygon/RLE subset. The installed-wheel, single-decode and crash-recoverable lock changes have completed independent scoped re-review; real-world user validation remains outstanding. Maintenance is best-effort with no SLA.
 
 ### Limitations
 Direct YOLO/LabelMe import, inferred matching, image-content checks, automatic repair, semantic truth, and model quality are outside scope. Topology is 8-connected foreground with 4-connected background; workload guards are not a security sandbox or hard memory guarantee. Output-lock recovery assumes cooperating writers and is not a defense against hostile filesystem replacement.
