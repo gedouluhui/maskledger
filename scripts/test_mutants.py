@@ -21,6 +21,7 @@ MUTANTS=[
  ('double_decode','coco.py',[("        # Validate every segmentation, including unmatched instances; retain no decoded buffers.\n        prepare_annotation(ann, image, max_pixels=max_pixels)","        # Validate every segmentation, including unmatched instances; retain no decoded buffers.\n        annotation_mask(ann, image, max_pixels=max_pixels)")],'test_audit.py'),
  ('ignore_process_start','output.py',[("record['process_start'] is not None and record['process_start'] != current_start","False")],'test_stale_lock.py'),
  ('reclaim_unknown_live','output.py',[("if live is True and current_start is not None:","if live is True:")],'test_stale_lock.py'),
+ ('primary_only_hole_target','components.py',[("raw_targets = [cand_raw_by_id[int(row[3])] for row in edges if row[2] == r]","raw_targets = [cand_raw_by_id[int(row[3])] for row in edges if row[2] == r][:1]")],'test_components.py'),
 ]
 
 

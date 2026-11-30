@@ -9,6 +9,7 @@ from . import __version__
 from .coco import load_coco, annotation_mask, read_json
 from .errors import InputError
 from .metrics import compare_masks
+from .components import compare_components
 
 MAX_PREVIEWS = 80
 PREVIEW_MAX_SIDE = 384
@@ -69,7 +70,8 @@ def _pairs(a, b, mapping):
     return pairs, digest
 
 
-def audit_coco(reference_path, candidate_path, *, id_map=None, max_pixels=16_777_216):
+def audit_coco(reference_path, candidate_path, *, id_map=None, max_pixels=16_777_216,
+               component_analysis=False):
     reference = load_coco(reference_path, max_pixels=max_pixels)
     candidate = load_coco(candidate_path, max_pixels=max_pixels)
     aa, bb = reference['annotations'], candidate['annotations']
@@ -111,14 +113,22 @@ def audit_coco(reference_path, candidate_path, *, id_map=None, max_pixels=16_777
                        status=status, reasons=reasons, metrics=metrics,
                        previews=_previews(ma, mb) if len(findings) < MAX_PREVIEWS else None)
         findings.append(finding)
+        if component_analysis:
+            shape = (im_a or im_b)['height'], (im_a or im_b)['width']
+            finding['components'] = compare_components(
+                ma if ma is not None else np.zeros(shape, dtype=bool),
+                mb if mb is not None else np.zeros(shape, dtype=bool))
     summary = dict(Counter(f['status'] for f in findings))
+    policy = dict(foreground_connectivity=8, background_connectivity=4,
+                  rasterizer=f'pycocotools {version("pycocotools")}',
+                  max_pixels=max_pixels, max_previews=MAX_PREVIEWS,
+                  preview_max_side=PREVIEW_MAX_SIDE, instance_matching='explicit-map' if id_map is not None else 'annotation-id',
+                  scope='Instance pixels, category ID/name, crowd and declared identity. Not image content, bbox, keypoints, source truth or conversion cause.')
+    if component_analysis:
+        policy.update(component_analysis=True, component_matching='positive-pixel-overlap',
+                      component_id_order='raster-order', bbox_format='xywh')
     return dict(schema_version=1, tool_version=__version__,
                 status='equivalent' if summary.get('equivalent', 0) == len(findings) else 'changed',
                 inputs=dict(reference=reference['input'], candidate=candidate['input'],
                             id_map_sha256=mapping_digest),
-                policy=dict(foreground_connectivity=8, background_connectivity=4,
-                            rasterizer=f'pycocotools {version("pycocotools")}',
-                            max_pixels=max_pixels, max_previews=MAX_PREVIEWS,
-                            preview_max_side=PREVIEW_MAX_SIDE, instance_matching='explicit-map' if id_map is not None else 'annotation-id',
-                            scope='Instance pixels, category ID/name, crowd and declared identity. Not image content, bbox, keypoints, source truth or conversion cause.'),
-                summary=summary, findings=findings)
+                policy=policy, summary=summary, findings=findings)

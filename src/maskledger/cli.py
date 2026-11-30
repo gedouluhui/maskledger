@@ -14,6 +14,7 @@ def main(argv=None):
     compare.add_argument('reference',type=Path);compare.add_argument('candidate',type=Path)
     compare.add_argument('--id-map',type=Path)
     compare.add_argument('--max-pixels',type=int,default=16_777_216)
+    compare.add_argument('--components',action='store_true',help='Include deterministic component and hole event evidence')
     compare.add_argument('--out',type=Path,required=True)
     demo=commands.add_parser('demo',help='Generate self-authored controls and run a real audit')
     demo.add_argument('--out',type=Path,required=True)
@@ -26,7 +27,8 @@ def main(argv=None):
         else:
             from .audit import audit_coco
             from .report import write_report
-            report=audit_coco(args.reference,args.candidate,id_map=args.id_map,max_pixels=args.max_pixels)
+            report=audit_coco(args.reference,args.candidate,id_map=args.id_map,max_pixels=args.max_pixels,
+                              component_analysis=args.components)
             write_report(report,args.out)
             code=0 if report['status']=='equivalent' else 1
         print(json.dumps({'status':report['status'],'summary':report['summary'],'report':str(args.out/'index.html')},ensure_ascii=True))

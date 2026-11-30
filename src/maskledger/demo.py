@@ -46,9 +46,16 @@ def make_demo(output_dir):
     with tempfile.TemporaryDirectory(prefix='maskledger-demo-',dir=output_dir.parent) as temp:
         a,b=Path(temp)/'reference.json',Path(temp)/'candidate.json'
         a.write_text(json.dumps(reference),encoding='utf-8');b.write_text(json.dumps(candidate),encoding='utf-8')
-        report=audit_coco(a,b)
+        report=audit_coco(a,b,component_analysis=True)
         if report['summary'].get('equivalent') != 1 or report['summary'].get('changed') != 4:
             raise RuntimeError('demo audit did not detect its known positive and negative controls')
+        events={f['reference_id']:f['components']['events'] for f in report['findings']}
+        holes={f['reference_id']:f['components']['hole_events'] for f in report['findings']}
+        if (not holes[1] or holes[1][0]['type'] != 'hole_filled' or
+                not events[2] or events[2][0]['type'] != 'merge' or
+                any(e['type']=='merge' for e in events[3]) or
+                not any(e['type']=='disappear' for e in events[5])):
+            raise RuntimeError('demo component controls did not reproduce')
         report['demo']='Self-authored masks. No external data or model quality measurement.'
         with output_transaction(output_dir) as staging:
             _write_into(report,staging)

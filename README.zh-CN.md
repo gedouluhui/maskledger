@@ -15,7 +15,7 @@ python -m pip install .
 maskledger demo --out demo-output
 ```
 
-打开 `demo-output/index.html`。内置环形、孤岛、细线等样本全部自制，报告来自真实计算，不是预写答案。下载并打开 `docs/index.html` 可免安装查看已生成示例。
+打开 `demo-output/index.html`。内置环形、孤岛、细线等样本全部自制，报告来自真实计算，不是预写答案；发布前还会核验分量与孔洞对照。下载并打开 `docs/index.html` 可免安装查看已生成示例。
 
 ```sh
 maskledger compare before.json after.json --out conversion-report
@@ -28,6 +28,23 @@ maskledger compare before.json after.json --out conversion-report
 ```
 
 映射必须一对一，未映射项明确记为缺失或新增。输出目录必须不存在，不覆盖原数据。
+
+## 分量与孔洞事件（可选）
+
+```sh
+maskledger compare before.json after.json --components --out component-report
+```
+
+开启后，每个已比较实例的 `report.json` 增加 `components`，HTML 增加可展开的证据面板。其中包含确定性的参考／候选分量记录（`id`、`area`、`bbox` 为 `[x, y, width, height]`，以及孔洞记录）：
+
+- `merge`：多个参考分量与同一个候选分量有重叠；
+- `split`：同一个参考分量与多个候选分量有重叠；
+- `appear` / `disappear`：没有正重叠的对应分量；
+- `hole_filled` / `hole_opened`：明确记录孔洞归属变化区域的面积与 bbox，包括部分填充以及环形孔洞与外部连通。
+
+分量 ID（`c1`、`c2`……）按光栅顺序分配，绝不使用 SciPy 标签号。merge 与 split 事件带正像素重叠计数；appear/disappear 没有正重叠对应分量，因此 `overlaps` 为空列表。多对多变化会同时产生 merge 与 split。完全不重叠的纯平移产生消失／新增证据，**不会**误判为合并。这些结构观察立足于已声明的实例配对，不推断标注身份或转换原因。仅对存在重叠关系的分量报告孔洞证据，避免整个分量消失时重复计数。
+
+默认关闭此分析，以保持 schema-1 报告的原有字段与资源开销。Python 可调用 `audit_coco(..., component_analysis=True)`。像素指标与预览仍使用全分辨率测量；分量 ID 仅在当前发现内有效，不保证跨比较稳定。派生分量 bbox 是结构证据，不用于校验 COCO 声明 bbox 字段。
 
 ## 如何读报告
 
@@ -89,7 +106,7 @@ maskledger compare demo-output/reference.json demo-output/candidate.json --out c
 预期：合成变更标注产生 changed 报告；退出码 1。
 
 ### 证据与覆盖边界
-证据包括手写拓扑用例、对照 pycocotools 的压缩 RLE 检查、真实 CLI 输出与退出码、恶意标签文本、精确大整数 ID 浏览器数据、畸形 JSON、原生光栅限制、旧锁恢复与进程身份、解码次数核验、变异检查，以及干净环境中的安装 wheel 验证。没有转换日志时，差异不会自动被判定为错误标注或转换器缺陷。
+证据包括手写拓扑用例、一像素桥接与开环样本、SciPy 标签反转变换、纯平移、部分填孔面积证据、对照 pycocotools 的压缩 RLE 检查、真实 CLI 输出与退出码、恶意标签文本、精确大整数 ID 浏览器数据、畸形 JSON、原生光栅限制、旧锁恢复与进程身份、解码次数核验、变异检查，以及干净环境中的安装 wheel 验证。没有转换日志时，差异不会自动被判定为错误标注或转换器缺陷。
 
 ### 支持状态
 版本 0.1.3 支持 Python 3.11+ 和文档中的 COCO polygon/RLE 子集。安装包、单次解码与可恢复锁改动已完成独立 scoped re-review；外部真实用户验证仍待完成。维护为尽力而为，不提供 SLA。
