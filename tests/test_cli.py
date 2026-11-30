@@ -65,6 +65,27 @@ class CLITests(unittest.TestCase):
         self.assertNotIn('</script><img',html)
         self.assertIn('textContent',html)
 
+    def test_component_analysis_flag(self):
+        out = self.root/'report'
+        run = self.cli('compare', self.a, self.b, '--components', '--out', out)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        report = json.loads((out/'report.json').read_text())
+        self.assertTrue(report['policy']['component_analysis'])
+        self.assertEqual(report['findings'][0]['components']['reference'][0]['area'], 1)
+        self.assertIn('components', (out/'index.html').read_text(encoding='utf-8'))
+
+    def test_demo_exposes_component_and_hole_controls(self):
+        out = self.root/'demo'
+        run = self.cli('demo','--out',out)
+        self.assertEqual(run.returncode,0,run.stderr)
+        report = json.loads((out/'report.json').read_text(encoding='utf-8'))
+        self.assertTrue(report['policy']['component_analysis'])
+        by_id = {f['reference_id']: f['components'] for f in report['findings']}
+        self.assertEqual(by_id[1]['hole_events'][0]['type'], 'hole_filled')
+        self.assertEqual(by_id[2]['events'][0]['type'], 'merge')
+        self.assertNotIn('merge', [e['type'] for e in by_id[3]['events']])
+        self.assertIn('disappear', [e['type'] for e in by_id[5]['events']])
+
     def test_demo_checks_real_cases(self):
         out = self.root/'demo'
         run = self.cli('demo','--out',out)
