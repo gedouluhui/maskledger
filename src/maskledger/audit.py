@@ -1,12 +1,16 @@
 """One-to-one annotation accounting; identity is declared, not guessed."""
 import base64
+import io
 from collections import Counter
 from importlib.metadata import version
-import io
+from typing import Any
+
 import numpy as np
 from PIL import Image
+
 from . import __version__
-from .coco import load_coco, annotation_mask, read_json
+from .coco import annotation_mask, load_coco, read_json
+from .components import compare_components
 from .errors import InputError
 from .metrics import compare_masks
 
@@ -69,7 +73,8 @@ def _pairs(a, b, mapping):
     return pairs, digest
 
 
-def audit_coco(reference_path, candidate_path, *, id_map=None, max_pixels=16_777_216):
+def audit_coco(reference_path, candidate_path, *, id_map=None, max_pixels=16_777_216,
+               component_analysis=False):
     reference = load_coco(reference_path, max_pixels=max_pixels)
     candidate = load_coco(candidate_path, max_pixels=max_pixels)
     aa, bb = reference['annotations'], candidate['annotations']
@@ -79,19 +84,19 @@ def audit_coco(reference_path, candidate_path, *, id_map=None, max_pixels=16_777
     used_a, used_b = {x for x, _ in pairs}, {y for _, y in pairs}
     pairs += [(x, None) for x in sorted(aa.keys() - used_a)]
     pairs += [(None, y) for y in sorted(bb.keys() - used_b)]
-    findings = []
+    findings: list[dict[str, Any]] = []
     for x, y in pairs:
         a, b = aa.get(x), bb.get(y)
-        im_a = reference['images'][a['image_id']] if a else None
-        im_b = candidate['images'][b['image_id']] if b else None
+        im_a: Any = reference['images'][a['image_id']] if a else None
+        im_b: Any = candidate['images'][b['image_id']] if b else None
         if a and b and (a['image_id'] != b['image_id'] or
                         (im_a['height'], im_a['width']) != (im_b['height'], im_b['width'])):
             raise InputError(f'annotation {x}->{y}: incompatible image identity/dimensions')
         ma = annotation_mask(a, im_a, max_pixels=max_pixels) if a else None
         mb = annotation_mask(b, im_b, max_pixels=max_pixels) if b else None
-        category_a = reference['categories'][a['category_id']] if a else None
-        category_b = candidate['categories'][b['category_id']] if b else None
-        metrics = compare_masks(ma, mb) if a and b else None
+        category_a: Any = reference['categories'][a['category_id']] if a else None
+        category_b: Any = candidate['categories'][b['category_id']] if b else None
+        metrics: Any = compare_masks(ma, mb) if a and b else None
         reasons = []
         if not a: status = 'extra'
         elif not b: status = 'missing'
@@ -111,14 +116,22 @@ def audit_coco(reference_path, candidate_path, *, id_map=None, max_pixels=16_777
                        status=status, reasons=reasons, metrics=metrics,
                        previews=_previews(ma, mb) if len(findings) < MAX_PREVIEWS else None)
         findings.append(finding)
+        if component_analysis:
+            shape = (im_a or im_b)['height'], (im_a or im_b)['width']
+            finding['components'] = compare_components(
+                ma if ma is not None else np.zeros(shape, dtype=bool),
+                mb if mb is not None else np.zeros(shape, dtype=bool))
     summary = dict(Counter(f['status'] for f in findings))
+    policy = dict(foreground_connectivity=8, background_connectivity=4,
+                  rasterizer=f'pycocotools {version("pycocotools")}',
+                  max_pixels=max_pixels, max_previews=MAX_PREVIEWS,
+                  preview_max_side=PREVIEW_MAX_SIDE, instance_matching='explicit-map' if id_map is not None else 'annotation-id',
+                  scope='Instance pixels, category ID/name, crowd and declared identity. Not image content, bbox, keypoints, source truth or conversion cause.')
+    if component_analysis:
+        policy.update(component_analysis=True, component_matching='positive-pixel-overlap',
+                      component_id_order='raster-order', bbox_format='xywh')
     return dict(schema_version=1, tool_version=__version__,
                 status='equivalent' if summary.get('equivalent', 0) == len(findings) else 'changed',
                 inputs=dict(reference=reference['input'], candidate=candidate['input'],
                             id_map_sha256=mapping_digest),
-                policy=dict(foreground_connectivity=8, background_connectivity=4,
-                            rasterizer=f'pycocotools {version("pycocotools")}',
-                            max_pixels=max_pixels, max_previews=MAX_PREVIEWS,
-                            preview_max_side=PREVIEW_MAX_SIDE, instance_matching='explicit-map' if id_map is not None else 'annotation-id',
-                            scope='Instance pixels, category ID/name, crowd and declared identity. Not image content, bbox, keypoints, source truth or conversion cause.'),
-                summary=summary, findings=findings)
+                policy=policy, summary=summary, findings=findings)

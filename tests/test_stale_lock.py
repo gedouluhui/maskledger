@@ -1,18 +1,17 @@
-import json
 import io
+import json
 import os
-from pathlib import Path
 import re
 import socket
 import sys
 import tempfile
 import threading
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from maskledger import output
 from maskledger.errors import InputError
-
 
 NONCE = 'a' * 32
 

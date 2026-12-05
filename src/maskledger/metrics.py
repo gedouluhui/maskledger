@@ -1,6 +1,7 @@
 """Pixel statistics with an explicit digital topology contract."""
 import numpy as np
 from scipy import ndimage
+
 from .errors import InputError
 
 

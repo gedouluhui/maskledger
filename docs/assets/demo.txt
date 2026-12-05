@@ -1,0 +1,11 @@
+# Recorded on Python 3.12 (Windows); path separators normalised to '/'.
+$ maskledger compare docs/assets/demo-split/reference.json docs/assets/demo-split/candidate.json --components --out demo-output/split
+{"status": "changed", "summary": {"changed": 1}, "report": "demo-output/split/index.html"}
+$ python -c "import json;f=json.load(open('demo-output/split/report.json'))['findings'][0];e=f['components'];print([(x['type'],x['reference_ids'],x['candidate_ids'],x['removed_pixels']) for x in e['events']]);print([(h['type'],h['id'],h['area'],h['candidate_component_id']) for h in e['hole_events']])"
+[('split', ['c1'], ['c1', 'c2'], 9)]
+[('hole_filled', 'h1', 1, 'c2')]
+# 4096x4096 empty masks: fast path vs the pre-fix full-resolution path
+$ python scripts/bench_empty_mask.py --baseline
+empty 4096x4096 masks, fast path: 889 B peak
+result: {'reference': [], 'candidate': [], 'events': [], 'hole_events': []}
+pre-fix full-resolution path: 416.0 MiB peak

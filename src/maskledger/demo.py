@@ -1,12 +1,14 @@
 """Deterministic synthetic annotations; reported answers come from the auditor."""
 import json
-from pathlib import Path
 import tempfile
+from pathlib import Path
+
 import numpy as np
+
 from .audit import audit_coco
 from .errors import InputError
-from .report import _write_into
 from .output import output_transaction
+from .report import _write_into
 
 
 def _rle(mask):
@@ -35,8 +37,8 @@ def make_demo(output_dir):
              (line,np.roll(line,1,axis=1),'One-pixel shift'),
              (unchanged,unchanged.copy(),'Unchanged rectangle'),
              (islands,(xx-62)**2+(yy-80)**2 < 30**2,'Component lost')]
-    reference=dict(images=[],categories=[],annotations=[])
-    candidate=dict(images=[],categories=[],annotations=[])
+    reference: dict[str, list] = dict(images=[],categories=[],annotations=[])
+    candidate: dict[str, list] = dict(images=[],categories=[],annotations=[])
     for i,(a,b,name) in enumerate(pairs,1):
         for data,mask in [(reference,a),(candidate,b)]:
             data['images'].append(dict(id=i,width=w,height=h,file_name=f'synthetic-{i}.png'))
@@ -46,9 +48,16 @@ def make_demo(output_dir):
     with tempfile.TemporaryDirectory(prefix='maskledger-demo-',dir=output_dir.parent) as temp:
         a,b=Path(temp)/'reference.json',Path(temp)/'candidate.json'
         a.write_text(json.dumps(reference),encoding='utf-8');b.write_text(json.dumps(candidate),encoding='utf-8')
-        report=audit_coco(a,b)
+        report=audit_coco(a,b,component_analysis=True)
         if report['summary'].get('equivalent') != 1 or report['summary'].get('changed') != 4:
             raise RuntimeError('demo audit did not detect its known positive and negative controls')
+        events={f['reference_id']:f['components']['events'] for f in report['findings']}
+        holes={f['reference_id']:f['components']['hole_events'] for f in report['findings']}
+        if (not holes[1] or holes[1][0]['type'] != 'hole_filled' or
+                not events[2] or events[2][0]['type'] != 'merge' or
+                any(e['type']=='merge' for e in events[3]) or
+                not any(e['type']=='disappear' for e in events[5])):
+            raise RuntimeError('demo component controls did not reproduce')
         report['demo']='Self-authored masks. No external data or model quality measurement.'
         with output_transaction(output_dir) as staging:
             _write_into(report,staging)

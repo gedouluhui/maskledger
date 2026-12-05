@@ -1,5 +1,6 @@
 """Bounded COCO RLE decoding in Python; malformed counts never enter native code."""
 import numpy as np
+
 from .errors import InputError
 
 MAX_RUNS = 2_000_000
@@ -16,7 +17,7 @@ def dimensions(height, width, max_pixels):
 def _compressed(text):
     if not text or len(text) > MAX_RUNS * 7:
         raise InputError('RLE counts empty or over encoded-length budget')
-    runs = []
+    runs: list[int] = []
     i = 0
     while i < len(text):
         x = 0

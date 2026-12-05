@@ -1,6 +1,10 @@
 # MaskLedger
 
 [![CI](https://github.com/gedouluhui/maskledger/actions/workflows/ci.yml/badge.svg)](https://github.com/gedouluhui/maskledger/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/tag/gedouluhui/maskledger?label=release&sort=semver)](https://github.com/gedouluhui/maskledger/releases)
+[![Python](https://img.shields.io/badge/python-3.11%2B-blue)](https://github.com/gedouluhui/maskledger/blob/main/pyproject.toml)
+[![License](https://img.shields.io/github/license/gedouluhui/maskledger)](LICENSE)
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/gedouluhui/maskledger/badge)](https://securityscorecards.dev/viewer/?uri=github.com/gedouluhui/maskledger)
 
 **Find the structure your segmentation conversion lost.**
 
@@ -19,7 +23,7 @@ python -m pip install .
 maskledger demo --out demo-output
 ```
 
-Open `demo-output/index.html`. Select the filled ring, connected islands, one-pixel shift, unchanged rectangle, or lost component. The demo runs the real auditor on self-authored annotations; the results are not prewritten.
+Open `demo-output/index.html`. Select the filled ring, connected islands, one-pixel shift, unchanged rectangle, or lost component. The demo runs the real auditor on self-authored annotations; the results are not prewritten. Its component and hole controls are checked before publication.
 
 The committed `docs/index.html` is an actual generated report. Download and open it locally for an installation-free look. It makes no network requests.
 
@@ -45,6 +49,23 @@ maskledger compare before.json after.json --id-map mapping.json --out mapped-rep
 ```
 
 When a mapping is supplied, unmapped annotations are missing/extra—even if their IDs happen to agree. Mapping bytes are hashed from the same read used for the audit.
+
+### Component and hole events (opt-in)
+
+```sh
+maskledger compare before.json after.json --components --out component-report
+```
+
+Each compared instance gains a `components` section in `report.json` and an expandable evidence panel in HTML. It contains deterministic reference/candidate component records (`id`, `area`, `bbox` as `[x, y, width, height]`, and hole records) plus:
+
+- `merge`: multiple reference components overlap one candidate component;
+- `split`: one reference component overlaps multiple candidate components;
+- `appear` / `disappear`: no positive-overlap counterpart;
+- `hole_filled` / `hole_opened`: explicit changed-hole-membership area and bbox witnesses, including partial fills and a ring opened to the exterior.
+
+Component IDs (`c1`, `c2`, …) follow raster order, never SciPy label numbers. Merge and split events include positive pixel-overlap counts; appear/disappear events have empty overlap lists because they have no positive-overlap counterpart. A many-to-many change can produce both a merge and a split. Disjoint pure translation produces disappear/appear evidence, **not** a merge. These are structural observations within an already declared instance pairing; they do not infer annotation identity or conversion cause. Hole witnesses are reported only for components with an overlap relation, avoiding double-counting an entirely disappearing component.
+
+This analysis is disabled by default to retain the exact schema-1 report shape and resource profile. `audit_coco(..., component_analysis=True)` enables it from Python. Pixel metrics and previews remain full-resolution measurements; component IDs are local to each finding and are not stable across unrelated comparisons. Derived component bboxes are evidence, not validation of COCO's declared bbox field.
 
 ### What you get
 
@@ -97,7 +118,8 @@ reference = np.ones((5, 5), dtype=bool)
 reference[2, 2] = False
 candidate = np.ones((5, 5), dtype=bool)
 print(compare_masks(reference, candidate)["reference_holes"])  # 1
-report = audit_coco("before.json", "after.json")
+report = audit_coco("before.json", "after.json", component_analysis=True)
+print(report["findings"][0]["components"]["events"])
 ```
 
 ## Why another tool?
@@ -119,7 +141,7 @@ python scripts/verify_distribution.py --out artifacts/installed-check
 
 CI uses the pinned build tools above, builds the wheel and sdist before installation, installs the actual wheel with its dependencies, and runs `python -I -m unittest discover -s tests -v` with `LEDGER_TEST_INSTALLED=1` and no `PYTHONPATH`. The installed-artifact test fails if `maskledger.__file__` resolves under the checkout's `src`. CLI subprocess tests also use isolated imports in this mode. The distribution checker builds from the sdist, installs into a fresh virtual environment, and runs the full suite and demo outside the source tree. Its source-mutation phase is explicitly separate.
 
-Tests include hand-authored topology cases, compressed RLE checks against pycocotools, real CLI output/exit codes, malicious label text, exact large-ID browser data, malformed JSON and native raster-expansion limits, stale-lock ownership/recovery, Linux/Windows process identity, and one-decode-per-audited-annotation accounting. Tests establish these contracts, not universal correctness or dataset accuracy. Core code received an independent review and a scoped verification of the resulting fixes. Version 0.1.1 made report publication transactional and shipped a source archive that rebuilds its wheel and re-runs the installed CLI in a fresh environment. The installed-wheel CI, stale-lock recovery, single-decode and later ownership-aware lock changes have since completed independent scoped re-review; real-world user validation remains open.
+Tests include hand-authored topology cases, a one-pixel bridge and ring-opening fixture, reversed SciPy label numbering, disjoint translation, partial hole-fill witnesses, compressed RLE checks against pycocotools, real CLI output/exit codes, malicious label text, exact large-ID browser data, malformed JSON and native raster-expansion limits, stale-lock ownership/recovery, Linux/Windows process identity, and one-decode-per-audited-annotation accounting. Tests establish these contracts, not universal correctness or dataset accuracy. Core code received an independent review and a scoped verification of the resulting fixes. Version 0.1.1 made report publication transactional and shipped a source archive that rebuilds its wheel and re-runs the installed CLI in a fresh environment. The installed-wheel CI, stale-lock recovery, single-decode and later ownership-aware lock changes have since completed independent scoped re-review; real-world user validation remains open.
 
 Please report a minimal synthetic before/after pair, command, Python/dependency versions and expected result. Do not post confidential annotations. Small adapters and independent regression cases are welcome; avoid broad new format support without a stated pixel/identity contract.
 

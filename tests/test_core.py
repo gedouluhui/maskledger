@@ -1,9 +1,11 @@
 import unittest
+
 import numpy as np
 from pycocotools import mask as coco_mask
+
+from maskledger.errors import InputError
 from maskledger.metrics import compare_masks
 from maskledger.rle import decode_rle
-from maskledger.errors import InputError
 
 
 class MetricsTests(unittest.TestCase):
