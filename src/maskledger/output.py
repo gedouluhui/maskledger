@@ -158,7 +158,7 @@ def _windows_identity(pid):
     class FileTime(ctypes.Structure):
         _fields_ = [('low', wintypes.DWORD), ('high', wintypes.DWORD)]
 
-    kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+    kernel = ctypes.WinDLL('kernel32', use_last_error=True)  # type: ignore[attr-defined, unused-ignore]
     kernel.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
     kernel.OpenProcess.restype = wintypes.HANDLE
     kernel.GetProcessTimes.argtypes = (wintypes.HANDLE, ctypes.POINTER(FileTime),
