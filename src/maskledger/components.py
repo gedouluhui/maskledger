@@ -6,6 +6,7 @@ not annotation identity: it never changes the auditor's explicit ID contract.
 """
 import numpy as np
 from scipy import ndimage
+
 from .errors import InputError
 
 
@@ -87,14 +88,14 @@ def compare_components(reference, candidate):
     cand_labels, cand_records, cand_ids = _label_components(candidate)
     ref_count, cand_count = len(ref_records), len(cand_records)
 
-    edges = []
+    edges: list[tuple[int, float, int, int, int]] = []
     if ref_labels is not None and cand_labels is not None:
         both = (ref_labels > 0) & (cand_labels > 0)
         if both.any():
             pairs = (ref_labels[both].astype(np.int64) * (len(cand_ids)) +
                      cand_labels[both])
             unique, counts = np.unique(pairs, return_counts=True)
-            for value, pixels in zip(unique, counts):
+            for value, pixels in zip(unique, counts, strict=True):
                 raw_r, raw_c = divmod(int(value), len(cand_ids))
                 if raw_r and raw_c:
                     r, c = int(ref_ids[raw_r]), int(cand_ids[raw_c])
@@ -103,15 +104,17 @@ def compare_components(reference, candidate):
     edges.sort()
     # Keep every positive-overlap edge: enforcing one-to-one matching would
     # erase the very merge/split evidence this API exists to explain.
-    matched_refs, matched_cands, overlaps = {}, {}, []
+    matched_refs: dict[int, int] = {}
+    matched_cands: dict[int, int] = {}
+    overlaps: list[dict] = []
     for _, _, r, c, pixels in edges:
         matched_refs.setdefault(r, c); matched_cands.setdefault(c, r)
         overlaps.append({'reference_id': f'c{r}', 'candidate_id': f'c{c}', 'pixels': pixels})
 
-    ref_sources = {}
+    ref_sources: dict[str, list[str]] = {}
     for row in overlaps:
         ref_sources.setdefault(row['candidate_id'], []).append(row['reference_id'])
-    cand_targets = {}
+    cand_targets: dict[str, list[str]] = {}
     for row in overlaps:
         cand_targets.setdefault(row['reference_id'], []).append(row['candidate_id'])
     if cand_labels is None:

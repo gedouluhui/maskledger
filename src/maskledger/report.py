@@ -2,6 +2,7 @@
 import json
 from importlib.resources import files
 from pathlib import Path
+
 from .errors import InputError
 from .output import output_transaction
 

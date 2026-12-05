@@ -1,14 +1,15 @@
-import copy
 import hashlib
 import json
-from pathlib import Path
 import re
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
+
 from test_audit import dataset
+
 from maskledger.audit import audit_coco
-from maskledger.coco import load_coco, read_json, annotation_mask
+from maskledger.coco import annotation_mask, load_coco, read_json
 from maskledger.errors import InputError
 from maskledger.report import write_report
 

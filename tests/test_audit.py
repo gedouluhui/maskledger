@@ -3,17 +3,19 @@ import copy
 import gc
 import io
 import json
-from pathlib import Path
 import tempfile
 import time
 import tracemalloc
 import unittest
+from pathlib import Path
 from unittest.mock import patch
+
 import numpy as np
 from PIL import Image
 from pycocotools import mask as coco_mask
+
+from maskledger.audit import _previews, audit_coco
 from maskledger.coco import load_coco
-from maskledger.audit import audit_coco, _previews
 from maskledger.errors import InputError
 from maskledger.rle import decode_rle
 

@@ -1,12 +1,14 @@
 """Deterministic synthetic annotations; reported answers come from the auditor."""
 import json
-from pathlib import Path
 import tempfile
+from pathlib import Path
+
 import numpy as np
+
 from .audit import audit_coco
 from .errors import InputError
-from .report import _write_into
 from .output import output_transaction
+from .report import _write_into
 
 
 def _rle(mask):
@@ -35,8 +37,8 @@ def make_demo(output_dir):
              (line,np.roll(line,1,axis=1),'One-pixel shift'),
              (unchanged,unchanged.copy(),'Unchanged rectangle'),
              (islands,(xx-62)**2+(yy-80)**2 < 30**2,'Component lost')]
-    reference=dict(images=[],categories=[],annotations=[])
-    candidate=dict(images=[],categories=[],annotations=[])
+    reference: dict[str, list] = dict(images=[],categories=[],annotations=[])
+    candidate: dict[str, list] = dict(images=[],categories=[],annotations=[])
     for i,(a,b,name) in enumerate(pairs,1):
         for data,mask in [(reference,a),(candidate,b)]:
             data['images'].append(dict(id=i,width=w,height=h,file_name=f'synthetic-{i}.png'))

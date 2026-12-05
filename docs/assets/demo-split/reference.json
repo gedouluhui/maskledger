@@ -1,0 +1,36 @@
+{
+ "images": [
+  {
+   "id": 1,
+   "width": 9,
+   "height": 9,
+   "file_name": "reference.png"
+  }
+ ],
+ "categories": [
+  {
+   "id": 1,
+   "name": "shape"
+  }
+ ],
+ "annotations": [
+  {
+   "id": 1,
+   "image_id": 1,
+   "category_id": 1,
+   "iscrowd": 0,
+   "segmentation": {
+    "size": [
+     9,
+     9
+    ],
+    "counts": [
+     0,
+     67,
+     1,
+     13
+    ]
+   }
+  }
+ ]
+}

@@ -1,13 +1,15 @@
 import json
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
+
 from test_audit import dataset
+
 from maskledger.audit import audit_coco
+from maskledger.demo import make_demo
 from maskledger.errors import InputError
 from maskledger.report import write_report
-from maskledger.demo import make_demo
 
 
 class OutputTests(unittest.TestCase):
@@ -21,8 +23,8 @@ class OutputTests(unittest.TestCase):
         original=Path.write_text
         for filename in ['report.json','index.html']:
             out=self.root/filename.replace('.','-');before={p.name for p in self.root.iterdir()}
-            def fail(path,*args,**kwargs):
-                if path.name==filename:raise OSError('injected output failure')
+            def fail(path,*args,_filename=filename,**kwargs):
+                if path.name==_filename:raise OSError('injected output failure')
                 return original(path,*args,**kwargs)
             with patch.object(Path,'write_text',fail),self.assertRaises(OSError):write_report(r,out)
             self.assertFalse(out.exists(),filename)

@@ -4,12 +4,12 @@ Pass --source to explicitly acknowledge that these checks mutate temporary
 source copies; they are not checks of the installed wheel. Originals stay untouched.
 """
 import argparse
-from pathlib import Path
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
 MUTANTS=[

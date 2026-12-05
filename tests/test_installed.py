@@ -1,6 +1,6 @@
 import os
-from pathlib import Path
 import unittest
+from pathlib import Path
 
 
 @unittest.skipUnless(os.environ.get('LEDGER_TEST_INSTALLED') == '1', 'installed-artifact check')

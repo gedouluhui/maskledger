@@ -1,15 +1,15 @@
 import json
-from pathlib import Path
 import tempfile
 import tracemalloc
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
 from scipy import ndimage
 
 from maskledger.audit import audit_coco
-from maskledger.components import component_records, compare_components
+from maskledger.components import compare_components, component_records
 from maskledger.errors import InputError
 
 

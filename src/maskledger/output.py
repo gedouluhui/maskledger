@@ -5,13 +5,11 @@ destination. A lock is reclaimed only when its recorded owner is verifiably
 absent (or a reused PID has a different process-start identity). This is not
 protection against hostile filesystem replacement or power loss.
 """
-from contextlib import contextmanager
 import errno
 import hashlib
 import json
 import math
 import os
-from pathlib import Path
 import re
 import socket
 import stat
@@ -19,6 +17,9 @@ import sys
 import tempfile
 import time
 import uuid
+from contextlib import contextmanager
+from pathlib import Path
+
 from .errors import InputError
 
 _PUBLISH_DELAYS = (0, 0.05, 0.1, 0.2, 0.4, 0.8)

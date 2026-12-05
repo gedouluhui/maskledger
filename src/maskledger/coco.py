@@ -3,8 +3,9 @@ import hashlib
 import json
 import math
 from pathlib import Path
-import numpy as np
+
 from pycocotools import mask as coco_mask
+
 from .errors import InputError
 from .rle import decode_rle, dimensions, prepare_rle
 
@@ -95,8 +96,8 @@ def prepare_annotation(ann, image, *, max_pixels=16_777_216):
                 raise InputError('polygon outside supported image rectangle or nonfinite')
         # COCO's native rasterizer samples each edge at 5x resolution. A vertex
         # cap alone does not bound this expansion (e.g. many long skinny edges).
-        points = list(zip(polygon[::2], polygon[1::2]))
-        for a, b in zip(points, points[1:] + points[:1]):
+        points = list(zip(polygon[::2], polygon[1::2], strict=True))
+        for a, b in zip(points, points[1:] + points[:1], strict=True):
             raster_steps += math.ceil(5 * max(abs(a[0]-b[0]), abs(a[1]-b[1]))) + 2
             if raster_steps > 500_000:
                 raise InputError('polygon exceeds 500000 estimated raster-edge steps')

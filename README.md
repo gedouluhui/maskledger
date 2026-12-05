@@ -1,6 +1,10 @@
 # MaskLedger
 
 [![CI](https://github.com/gedouluhui/maskledger/actions/workflows/ci.yml/badge.svg)](https://github.com/gedouluhui/maskledger/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/tag/gedouluhui/maskledger?label=release&sort=semver)](https://github.com/gedouluhui/maskledger/releases)
+[![Python](https://img.shields.io/badge/python-3.11%2B-blue)](https://github.com/gedouluhui/maskledger/blob/main/pyproject.toml)
+[![License](https://img.shields.io/github/license/gedouluhui/maskledger)](LICENSE)
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/gedouluhui/maskledger/badge)](https://securityscorecards.dev/viewer/?uri=github.com/gedouluhui/maskledger)
 
 **Find the structure your segmentation conversion lost.**
 
