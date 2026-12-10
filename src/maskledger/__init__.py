@@ -1,2 +1,2 @@
 """Offline segmentation conversion evidence. No model or network access."""
-__version__ = "0.1.3"
+__version__ = "0.1.4"
