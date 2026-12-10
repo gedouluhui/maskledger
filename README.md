@@ -6,6 +6,10 @@
 [![License](https://img.shields.io/github/license/gedouluhui/maskledger)](LICENSE)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/gedouluhui/maskledger/badge)](https://securityscorecards.dev/viewer/?uri=github.com/gedouluhui/maskledger)
 
+![Recorded terminal session](docs/assets/demo.svg)
+
+*The demo writes a reference capture and a candidate produced by a lossy conversion. Comparing the reference with itself exits 0; comparing it with the candidate exits 1 and names four changed instances. Paths shortened; every other character is the recorded output. Raw transcript: [docs/assets/demo.txt](docs/assets/demo.txt).*
+
 **Find the structure your segmentation conversion lost.**
 
 [Interactive demo](https://gedouluhui.github.io/maskledger/) · [中文](README.zh-CN.md) · [Offline example](docs/index.html) · [MIT license](LICENSE)
