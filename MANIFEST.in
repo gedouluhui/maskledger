@@ -1,5 +1,6 @@
 include LICENSE README.md README.zh-CN.md
 include docs/index.html
+recursive-include docs/assets *.svg *.txt
 recursive-include src/maskledger *.py *.html
 recursive-include tests *.py
 recursive-include scripts *.py
