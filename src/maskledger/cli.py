@@ -8,7 +8,13 @@ from .errors import InputError
 
 
 def main(argv=None):
-    parser=argparse.ArgumentParser(prog='maskledger',description='Evidence of segmentation conversion loss, offline.')
+    parser=argparse.ArgumentParser(
+        prog='maskledger',
+        description='Evidence of segmentation conversion loss, offline.',
+        epilog=('examples:\n'
+                '  maskledger demo --out demo-output\n'
+                '  maskledger compare reference.json candidate.json --out audit\n'),
+        formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--version',action='version',version=__version__)
     commands=parser.add_subparsers(dest='command',required=True)
     compare=commands.add_parser('compare',help='Compare COCO instance masks by declared identity')
